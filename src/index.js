@@ -2,7 +2,8 @@
 import express from 'express';
 import mongoose from 'mongoose';
 
-import auth from "./routes/auth.js";
+import usersRoutes from "./routes/usersRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
 
 import cors from "cors";
 import dotenv from "dotenv";
@@ -19,7 +20,8 @@ app.use(cors());
 
 //route middleware
 
-app.use('/api/users', auth);
+app.use('/api/v1/users', usersRoutes);
+app.use('/api/admin/accounts',adminRoutes);
 
 const PORT = process.env.PORT || 3000;
 

@@ -1,4 +1,6 @@
-import User from "../models/usersModel";
+import { User, Account } from "../models/usersModel.js"; 
+
+
 const bcrypt = require('bcryptjs');
 
 export const SignUp = async(req,res) =>{
@@ -34,7 +36,7 @@ export const SignUp = async(req,res) =>{
         email,
         firstname,
         lastname,
-        password : HashedP
+        password
     });
     await newUser.save();
     return res.status(201).json({
@@ -70,3 +72,49 @@ export const Signin = async(req,res) =>{
         });
     }
 }
+
+
+const generateAccountNumber = () => {
+    return Math.floor(1000000000 + Math.random() * 9000000000); 
+};
+
+export const createBankAccount = async (req, res) => {
+    try {
+        const { owner, type, balance } = req.body;
+
+        if (!owner) return res.status(400).json({ message: "User ID (owner) is required" });
+        if (!type || !["savings", "current"].includes(type))
+            return res.status(400).json({ message: "Account type must be 'savings' or 'current'" });
+        if (balance === undefined || balance < 0)
+            return res.status(400).json({ message: "Initial balance must be a non-negative number" });
+
+        const userExists = await User.findById(owner);
+        if (!userExists) return res.status(404).json({ message: "User not found" });
+
+        let accountNumber;
+        let existingAccount;
+        do {
+            accountNumber = generateAccountNumber();
+            existingAccount = await Account.findOne({ accountNumber });
+        } while (existingAccount); 
+
+        const newAccount = new Account({
+            accountNumber,
+            owner,
+            type,
+            status: "active", 
+            balance,
+        });
+
+ 
+        await newAccount.save();
+
+        return res.status(201).json({
+            message: "Bank account created successfully",
+            account: newAccount,
+        });
+
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};

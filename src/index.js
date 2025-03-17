@@ -20,8 +20,8 @@ app.use(cors());
 
 //route middleware
 
-app.use('/api/v1/users/accounts', usersRoutes);
-app.use('/api/v1/admin/accounts',adminRoutes);
+app.use('/api/v1/user/account', usersRoutes);
+app.use('/api/v1/admin/staff/',adminRoutes);
 
 const PORT = process.env.PORT || 3000;
 

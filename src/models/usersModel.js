@@ -6,7 +6,7 @@ const UserSchema = new mongoose.Schema({
     firstname: {type: String, required : true,},
     lastname: {type: String, required : true},
     password :{type: String, required:true},
-    isAdmin :{ type: Boolean, required: true, default:"false"}
+    isAdmin :{ type: Boolean, required: true, default:false}
 });
 const AccountSchema = new mongoose.Schema({
     accountNumber: { type: Number, required: true, unique: true },
@@ -17,9 +17,21 @@ const AccountSchema = new mongoose.Schema({
     balance: { type: Number, required: true, default: 0.0 }
 });
 
+
+const TransactionSchema = new mongoose.Schema({
+    createdOn: { type: Date, default: Date.now },
+    type: { type: String, required: true, enum: ["credit", "debit"] },
+    accountNumber: { type: Number, required: true, ref: "accounts" }, 
+    cashier: { type: mongoose.Schema.Types.ObjectId, ref: "users", required: true }, // References User (Cashier)
+    amount: { type: Number, required: true },
+    oldBalance: { type: Number, required: true },
+    newBalance: { type: Number, required: true }
+});
+
 const User= mongoose.model("users", UserSchema);
 
 const Account = mongoose.model("accounts", AccountSchema);
 
+const Transaction = mongoose.model("transactions", TransactionSchema);
 
-export {User, Account};
+export {User, Account, Transaction};

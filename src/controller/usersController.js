@@ -1,4 +1,4 @@
-import { User, Account } from "../models/usersModel.js"; 
+import { User, Account, Transaction } from "../models/usersModel.js"; 
 
 
 const bcrypt = require('bcryptjs');
@@ -118,3 +118,83 @@ export const createBankAccount = async (req, res) => {
         return res.status(500).json({ message: error.message });
     }
 };
+
+export const performTransaction = async (req, res) => {
+    try {
+        const { accountNumber, type, cashier, amount } = req.body;
+
+        if (!accountNumber || !type || !cashier || amount === undefined)
+            return res.status(400).json({ message: "All fields are required" });
+
+        if (!["credit", "debit"].includes(type))
+            return res.status(400).json({ message: "Transaction type must be 'credit' or 'debit'" });
+
+        const account = await Account.findOne({ accountNumber });
+        if (!account) return res.status(404).json({ message: "Account not found" });
+
+        let oldBalance = account.balance;
+        let newBalance = oldBalance;
+
+        if (type === "credit") {
+            newBalance += amount; 
+        } else if (type === "debit") {
+            if (oldBalance < amount)
+                return res.status(400).json({ message: "Insufficient balance" });
+
+            newBalance -= amount; 
+        }
+
+        const transaction = new Transaction({
+            type,
+            accountNumber,
+            cashier, 
+            amount,
+            oldBalance,
+            newBalance
+        });
+
+        await transaction.save();
+        account.balance = newBalance;
+        await account.save();
+
+        return res.status(201).json({
+            message: "Transaction successful",
+            transaction
+        });
+
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+export const getAllTransaction = async(req,res) =>{
+    try{
+        const transaction = await Transaction.find();
+        if(transaction.length < 1){
+            return res.status(404).json({message:" No transaction found"})
+        }else{
+            res.status(200).json({message: "transactions fetched successfully", transaction});
+        }
+
+    }catch(error){
+        return res.status(500).json({message: error.message});
+    }
+}
+
+export const getTransactionById = async(req,res)=>{
+
+    try{
+       const {id} =req.params;
+    //    const id = req.params.id;
+       const transaction= await Transaction.findById(id);
+       if(transaction.length < 1){
+        res.status(404).json({message:"user not found"});
+       }
+       else{
+        res.status(200).json({message: "transaction fetched successfully", transaction});
+       }
+    
+     }catch(error){
+            return res.status(500).json({message: error.message});
+        }
+    }

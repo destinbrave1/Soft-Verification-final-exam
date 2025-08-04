@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const JWT_SECRET = process.env.JWT_SECRET || 'test-secret-key';
+const JWT_SECRET = process.env.JWT_SECRET;
 
 export const verifyToken = (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -19,6 +19,7 @@ export const verifyToken = (req, res, next) => {
     req.user = decoded; 
     next();
   } catch (error) {
+    // This catch block handles invalid tokens (e.g., malformed, expired)
     return res.status(401).json({ message: "Invalid token" });
   }
 };

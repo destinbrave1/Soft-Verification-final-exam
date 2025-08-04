@@ -1,22 +1,21 @@
-import express from "express";
+import { Router } from "express";
 import {
-  SignUp,
-  Signin,
-  createBankAccount,
-  getAllTransaction,
-  getTransactionById,
-  performTransaction,
+  signup,
+  signin,
+  createAccount,
+  createTransaction, // Corrected import
+  getAllTransactions,
+  getTransactionById
 } from "../controller/usersController.js";
 import { verifyToken } from "../middleware/verifyToken.js";
 
-const router = express.Router();
+const router = Router();
 
-router.post("/signup", SignUp);
-router.post("/signin", Signin);
-
-router.post("/createAccount", verifyToken, createBankAccount);
-router.post("/transaction", verifyToken, performTransaction);
-router.get("/TransactionHistory", verifyToken, getAllTransaction);
+router.post("/signup", signup);
+router.post("/signin", signin);
+router.post("/createAccount", verifyToken, createAccount);
+router.post("/transaction", verifyToken, createTransaction); // Corrected function name
+router.get("/TransactionHistory", verifyToken, getAllTransactions);
 router.get("/transaction/:id", verifyToken, getTransactionById);
 
 export default router;

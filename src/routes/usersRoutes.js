@@ -1,14 +1,25 @@
+import express from "express";
+import {
+  SignUp,
+  Signin,
+  createBankAccount,
+  getAllTransaction,
+  getTransactionById,
+  performTransaction,
+} from "../controller/usersController.js";
 
-const router = require('express').Router();
+const router = express.Router();
 
+// Auth
+router.post("/signup", SignUp);
+router.post("/signin", Signin);
 
-import { SignUp, Signin, createBankAccount, getAllTransaction, getTransactionById } from '../controller/usersController';
+// Bank Account
+router.post("/createAccount", createBankAccount);
 
-router.post('/SignUp',SignUp);
-router.post('/SignIn',Signin);
-router.post('/createAccount',createBankAccount);
-router.get("/TransactionHistory",getAllTransaction);
-router.get("/:id",getTransactionById );
+// Transactions
+router.post("/transaction", performTransaction);
+router.get("/TransactionHistory", getAllTransaction);
+router.get("/transaction/:id", getTransactionById);
 
-
-module.exports = router;
+export default router;

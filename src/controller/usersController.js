@@ -1,187 +1,211 @@
-import { User, Account, Transaction } from "../models/usersModel.js"; 
+import { User, Account, Transaction } from "../models/usersModel.js";
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import dotenv from 'dotenv';
 
+dotenv.config();
 
-const bcrypt = require('bcryptjs');
+const JWT_SECRET = process.env.JWT_SECRET || 'test-secret-key';
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
+
+const generateAuthToken = (userId) => {
+  return jwt.sign({ id: userId }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+};
 
 export const SignUp = async (req, res) => {
   try {
     const { email, firstname, lastname, password } = req.body;
+
     if (!email) return res.status(400).json({ message: "email is required" });
     if (!firstname) return res.status(400).json({ message: "firstname is required" });
     if (!lastname) return res.status(400).json({ message: "lastname is required" });
     if (!password) return res.status(400).json({ message: "password is required" });
     if (password.length < 6) return res.status(400).json({ message: "password should be at least 6" });
 
-    const emailExist = await User.findOne({ email });
-    if (emailExist) return res.status(400).json({ message: "email already exists" });
+    const existingUser = await User.findOne({ email });
+    if (existingUser) return res.status(400).json({ message: "email already exists" });
 
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
-    const newUser = new User({
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const newUser = await User.create({
       email,
       firstname,
       lastname,
       password: hashedPassword
     });
 
-    await newUser.save();
+    const token = generateAuthToken(newUser._id);
 
     return res.status(201).json({
       message: "User registered successfully",
-      newUser
+      newUser: {
+        _id: newUser._id,
+        email: newUser.email,
+        firstname: newUser.firstname,
+        lastname: newUser.lastname
+      },
+      token
     });
-
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: error.message || "Server error during signup" });
   }
 };
 
+export const Signin = async (req, res) => {
+  try {
+    const { email, password } = req.body;
 
-export const Signin = async(req,res) =>{
-    try{
+    const user = await User.findOne({ email });
+    if (!user) return res.status(400).json({ message: "email is not found" });
 
-    const user = await User.findOne({email:req.body.email});
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) return res.status(400).json({ message: "password is incorrect" });
 
-    if(!user){
-        return res.status(400).json({message : "email is not found"});  
-    }
-    
-    const validPass = await bcrypt.compare(req.body.password, user.password)
-    if(!validPass) return res.status(400).json({message : "password is incorrect"}); 
-    else{
-         return res.status(201).json({
-        message : "logged-in successfully "})
-    }
-    
-    }catch(error){
-        return res.status(500).json({
-            message: error.message
-        });
-    }
-}
+    const token = generateAuthToken(user._id);
 
-
-const generateAccountNumber = () => {
-    return Math.floor(1000000000 + Math.random() * 9000000000); 
+    return res.status(201).json({
+      message: "logged-in successfully ",
+      token,
+      user: {
+        id: user._id,
+        email: user.email,
+        firstname: user.firstname,
+        lastname: user.lastname
+      }
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message || "Server error during signin" });
+  }
 };
 
+const generateAccountNumber = () => Math.floor(1000000000 + Math.random() * 9000000000);
+
 export const createBankAccount = async (req, res) => {
-    try {
-        const { owner, type, balance } = req.body;
+  try {
+    const { type, balance } = req.body;
+    const owner = req.user?.id;
 
-        if (!owner) return res.status(400).json({ message: "User ID (owner) is required" });
-        if (!type || !["savings", "current"].includes(type))
-            return res.status(400).json({ message: "Account type must be 'savings' or 'current'" });
-        if (balance === undefined || balance < 0)
-            return res.status(400).json({ message: "Initial balance must be a non-negative number" });
-
-        const userExists = await User.findById(owner);
-        if (!userExists) return res.status(404).json({ message: "User not found" });
-
-        let accountNumber;
-        let existingAccount;
-        do {
-            accountNumber = generateAccountNumber();
-            existingAccount = await Account.findOne({ accountNumber });
-        } while (existingAccount); 
-
-        const newAccount = new Account({
-            accountNumber,
-            owner,
-            type,
-            status: "active", 
-            balance,
-        });
-
- 
-        await newAccount.save();
-
-        return res.status(201).json({
-            message: "Bank account created successfully",
-            account: newAccount,
-        });
-
-    } catch (error) {
-        return res.status(500).json({ message: error.message });
+    if (!type || !["savings", "current"].includes(type)) {
+      return res.status(400).json({ message: "Account type must be 'savings' or 'current'" });
     }
+
+    if (typeof balance !== "number" || balance < 0) {
+      return res.status(400).json({ message: "Initial balance must be a non-negative number" });
+    }
+
+    const userExists = await User.findById(owner);
+    if (!userExists) return res.status(404).json({ message: "User not found" });
+
+    let accountNumber;
+    let duplicate;
+
+    do {
+      accountNumber = generateAccountNumber();
+      duplicate = await Account.findOne({ accountNumber });
+    } while (duplicate);
+
+    const newAccount = await Account.create({
+      accountNumber,
+      owner,
+      type,
+      status: "active",
+      balance
+    });
+
+    return res.status(201).json({
+      message: "Bank account created successfully",
+      account: newAccount
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message || "Server error during account creation" });
+  }
 };
 
 export const performTransaction = async (req, res) => {
-    try {
-        const { accountNumber, type, cashier, amount } = req.body;
+  try {
+    const { accountNumber, type, amount } = req.body;
+    const cashier = req.user?.id;
 
-        if (!accountNumber || !type || !cashier || amount === undefined)
-            return res.status(400).json({ message: "All fields are required" });
-
-        if (!["credit", "debit"].includes(type))
-            return res.status(400).json({ message: "Transaction type must be 'credit' or 'debit'" });
-
-        const account = await Account.findOne({ accountNumber });
-        if (!account) return res.status(404).json({ message: "Account not found" });
-
-        let oldBalance = account.balance;
-        let newBalance = oldBalance;
-
-        if (type === "credit") {
-            newBalance += amount; 
-        } else if (type === "debit") {
-            if (oldBalance < amount)
-                return res.status(400).json({ message: "Insufficient balance" });
-
-            newBalance -= amount; 
-        }
-
-        const transaction = new Transaction({
-            type,
-            accountNumber,
-            cashier, 
-            amount,
-            oldBalance,
-            newBalance
-        });
-
-        await transaction.save();
-        account.balance = newBalance;
-        await account.save();
-
-        return res.status(201).json({
-            message: "Transaction successful",
-            transaction
-        });
-
-    } catch (error) {
-        return res.status(500).json({ message: error.message });
+    if (!accountNumber || !type || typeof amount !== "number") {
+      return res.status(400).json({ message: "All fields are required" });
     }
+
+    if (!["credit", "debit"].includes(type)) {
+      return res.status(400).json({ message: "Transaction type must be 'credit' or 'debit'" });
+    }
+
+    const account = await Account.findOne({ accountNumber });
+    if (!account) return res.status(404).json({ message: "Account not found" });
+
+    const oldBalance = account.balance;
+    let newBalance = oldBalance;
+
+    if (type === "credit") {
+      newBalance += amount;
+    } else {
+      if (oldBalance < amount) return res.status(400).json({ message: "Insufficient balance" });
+      newBalance -= amount;
+    }
+
+    const transaction = await Transaction.create({
+      type,
+      accountNumber,
+      cashier,
+      amount,
+      oldBalance,
+      newBalance
+    });
+
+    account.balance = newBalance;
+    await account.save();
+
+    return res.status(201).json({
+      message: "Transaction successful",
+      transaction
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message || "Server error during transaction" });
+  }
 };
 
-export const getAllTransaction = async(req,res) =>{
-    try{
-        const transaction = await Transaction.find();
-        if(transaction.length < 1){
-            return res.status(404).json({message:" No transaction found"})
-        }else{
-            res.status(200).json({message: "transactions fetched successfully", transaction});
-        }
-
-    }catch(error){
-        return res.status(500).json({message: error.message});
+export const getAllTransaction = async (req, res) => {
+  try {
+    const transactions = await Transaction.find();
+    if (transactions.length === 0) {
+      return res.status(404).json({ message: "No transaction found" });
     }
-}
 
-export const getTransactionById = async(req,res)=>{
+    return res.status(200).json({
+      message: "transactions fetched successfully",
+      transaction: transactions
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message || "Server error while fetching transactions" });
+  }
+};
 
-    try{
-       const {id} =req.params;
-    //    const id = req.params.id;
-       const transaction= await Transaction.findById(id);
-       if(transaction.length < 1){
-        res.status(404).json({message:"user not found"});
-       }
-       else{
-        res.status(200).json({message: "transaction fetched successfully", transaction});
-       }
-    
-     }catch(error){
-            return res.status(500).json({message: error.message});
-        }
+export const getTransactionById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!id || id.length !== 24) {
+      return res.status(404).json({ message: "Invalid transaction ID" });
     }
+
+    const transaction = await Transaction.findById(id);
+    if (!transaction) {
+      return res.status(404).json({ message: "Transaction not found" });
+    }
+
+    return res.status(200).json({
+      message: "transaction fetched successfully",
+      transaction
+    });
+  } catch (error) {
+    if (error.name === "CastError" || error.kind === "ObjectId") {
+      return res.status(404).json({ message: "Invalid transaction ID" });
+    }
+
+    return res.status(500).json({ message: error.message || "Server error while fetching transaction" });
+  }
+};

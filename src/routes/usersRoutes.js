@@ -7,19 +7,16 @@ import {
   getTransactionById,
   performTransaction,
 } from "../controller/usersController.js";
+import { verifyToken } from "../middleware/verifyToken.js";
 
 const router = express.Router();
 
-// Auth
 router.post("/signup", SignUp);
 router.post("/signin", Signin);
 
-// Bank Account
-router.post("/createAccount", createBankAccount);
-
-// Transactions
-router.post("/transaction", performTransaction);
-router.get("/TransactionHistory", getAllTransaction);
-router.get("/transaction/:id", getTransactionById);
+router.post("/createAccount", verifyToken, createBankAccount);
+router.post("/transaction", verifyToken, performTransaction);
+router.get("/TransactionHistory", verifyToken, getAllTransaction);
+router.get("/transaction/:id", verifyToken, getTransactionById);
 
 export default router;

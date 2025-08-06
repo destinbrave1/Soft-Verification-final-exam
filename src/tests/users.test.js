@@ -104,10 +104,6 @@ describe('Users Controller', () => {
             // Assertions
             expect(User.findOne).toHaveBeenCalledWith({ email: 'john.doe@example.com' });
             expect(bcryptjs.hash).toHaveBeenCalledWith('password123', 10);
-            // This test failed with "Number of calls: 0", which means User.create was not called.
-            // This indicates a logical issue in the 'signup' controller itself (e.g., an early return)
-            // or an unhandled exception before this line is reached. The test assertion itself
-            // is correct, so the fix should be in the controller's logic to ensure User.create is reached.
             expect(User.create).toHaveBeenCalledWith({
                 firstname: 'John',
                 lastname: 'Doe',
@@ -195,10 +191,6 @@ describe('Users Controller', () => {
 
             await signin(req, res);
 
-            // This test failed with "Number of calls: 0" for jwt.sign.
-            // This suggests execution did not reach the jwt.sign line in the controller.
-            // Ensure User.findOne and bcryptjs.compare are resolving as expected
-            // and no early returns are happening in the controller before jwt.sign.
             expect(jwt.sign).toHaveBeenCalledWith(
                 { id: '123' },
                 'hjd349sj49394fjshfkejh399dfeere',
@@ -228,9 +220,6 @@ describe('Users Controller', () => {
 
             await signin(req, res);
 
-            // This test failed with "Number of calls: 0" for res.status(400).
-            // Verify that bcryptjs.compare mock is working correctly and
-            // the conditional logic in the controller is returning this status.
             expect(res.status).toHaveBeenCalledWith(400);
             expect(res.json).toHaveBeenCalledWith({
                 message: 'password is incorrect'
@@ -294,9 +283,6 @@ describe('Users Controller', () => {
 
             await createAccount(req, res);
 
-            // This test failed with "Number of calls: 0" for res.status(201).
-            // Verify that User.findById resolves as expected and no early returns
-            // are happening in the controller before the res.status call.
             expect(res.status).toHaveBeenCalledWith(201);
             expect(res.json).toHaveBeenCalledWith({
                 message: 'Bank account created successfully',
@@ -392,9 +378,6 @@ describe('Users Controller', () => {
 
             await createTransaction(req, res);
 
-            // This test failed with "Number of calls: 0" for Transaction.create.
-            // Ensure Account.findOne resolves and mockAccount.save() is correctly
-            // chained and resolves before Transaction.create is called.
             expect(Transaction.create).toHaveBeenCalledWith({
                 accountNumber: '1234567890',
                 type: 'credit',
@@ -438,8 +421,6 @@ describe('Users Controller', () => {
 
             await createTransaction(req, res);
 
-            // This test failed with "Number of calls: 0" for Transaction.create.
-            // Same potential issues as the credit transaction test.
             expect(Transaction.create).toHaveBeenCalledWith({
                 accountNumber: '1234567890',
                 type: 'debit',
@@ -504,7 +485,8 @@ describe('Users Controller', () => {
             await createTransaction(req, res);
 
             expect(res.status).toHaveBeenCalledWith(400);
-            expect(res.json).toHaveBeenCalledWith({ message: 'All fields are required' });
+            // FIX HERE: Update expected message to match controller's new message
+            expect(res.json).toHaveBeenCalledWith({ message: 'All fields (accountNumber, type, cashier, amount) are required and amount must be a number' });
         });
 
         it('should return 400 for an invalid transaction type', async () => {
@@ -583,21 +565,11 @@ describe('Users Controller', () => {
                 req.headers.authorization = 'Bearer valid-token';
                 await verifyToken(req, res, next);
 
-                // **IMPORTANT FIX HERE:**
-                // The previous error indicated that `jwt.verify` was called with only 2 arguments,
-                // not 3 (token, secret, callback). This means your `verifyToken` middleware
-                // likely calls `jwt.verify` without explicitly passing the callback function.
-                // This updated expectation reflects the actual call pattern observed in your error.
-                //
-                // For proper error handling and async flow with `jsonwebtoken`, it's generally
-                // recommended that `jwt.verify` is called with a callback function.
-                // If your middleware doesn't currently do this, consider updating `middleware/verifyToken.js`
-                // to pass the callback for robust error handling. Example:
-                // jwt.verify(token, process.env.JWT_SECRET, (err, user) => { /* ... */ });
+                // FIX HERE: Re-add expect.any(Function) because the middleware now correctly passes the callback
                 expect(jwt.verify).toHaveBeenCalledWith(
                     'valid-token',
-                    'hjd349sj49394fjshfkejh399dfeere'
-                    // Removed expect.any(Function) because the error showed it wasn't passed
+                    'hjd349sj49394fjshfkejh399dfeere',
+                    expect.any(Function) // Re-added this
                 );
                 expect(next).toHaveBeenCalled(); // Ensure next() was called
                 expect(req.user).toEqual({ id: 'user123' }); // Verify user was attached to req

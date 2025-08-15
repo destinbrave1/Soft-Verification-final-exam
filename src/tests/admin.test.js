@@ -8,24 +8,24 @@ import {
     getAllAccounts,
     performTransaction,
     getAllTransactions
-} from '../controller/adminController.js';
-import { User, Account, Transaction } from '../models/usersModel.js';
+} from '../controller/adminController';
+import { User, Account, Transaction } from '../models/usersModel';
 import bcryptjs from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
 // Mock all external modules to control their behavior in tests
-jest.mock('../models/usersModel.js', () => ({
+jest.mock('../models/usersModel', () => ({
     User: {
         findOne: jest.fn(),
         create: jest.fn(),
         findById: jest.fn(),
         findByIdAndUpdate: jest.fn(),
+        find: jest.fn(), // Added find for getAllUsers test
     },
     Account: {
         findOne: jest.fn(),
         create: jest.fn(),
         find: jest.fn(),
-        save: jest.fn(), // Account instances have a save method
     },
     Transaction: {
         find: jest.fn(),
@@ -79,11 +79,6 @@ describe('Admin Controller', () => {
         };
         // Mock next function for middleware tests
         next = jest.fn();
-
-        // Since some of our controller functions are defined as `asyncHandler` without `next`,
-        // we'll explicitly mock the `save` method on any mocked Mongoose document
-        User.prototype.save = jest.fn();
-        Account.prototype.save = jest.fn();
     });
 
     describe('CreateAdminAccount', () => {
@@ -340,7 +335,7 @@ describe('Admin Controller', () => {
             };
 
             User.findById.mockResolvedValue(mockUser);
-            Account.findOne.mockResolvedValue(null); // Ensure no existing account number
+            Account.findOne.mockResolvedValue(null);
             Account.create.mockResolvedValue(mockAccount);
 
             req.body = {
@@ -352,7 +347,7 @@ describe('Admin Controller', () => {
             await createBankAccount(req, res);
 
             expect(User.findById).toHaveBeenCalledWith('user123');
-            expect(Account.findOne).toHaveBeenCalled(); // Check that it looked for a unique account number
+            expect(Account.findOne).toHaveBeenCalled();
             expect(Account.create).toHaveBeenCalledWith({
                 accountNumber: expect.any(String),
                 owner: 'user123',
